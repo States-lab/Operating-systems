@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deadlock Detection & Resolution System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeInDown 1s ease-out;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientShift 3s ease infinite;
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-top: 10px;
+        }
+
+        .control-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            animation: slideInUp 1s ease-out;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .slider-container {
+            position: relative;
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+            -webkit-appearance: none;
+            position: relative;
+        }
+
+        .slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .slider-value {
+            position: absolute;
+            top: -35px;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, #56ab2f, #a8e6cf);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #ff416c, #ff4b2b);
+            color: white;
+        }
+
+        .btn-info {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: slideInUp 1s ease-out;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 45px rgba(0, 0, 0, 0.4);
+        }
+
+        .card h3 {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            color: #4ecdc4;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #ff6b6b;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        .resource-grid, .thread-grid {
+            display: grid;
+            gap: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .resource-item, .thread-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            border-left: 4px solid #4ecdc4;
+            transition: all 0.3s ease;
+        }
+
+        .resource-item:hover, .thread-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .resource-item.allocated {
+            border-left-color: #ff6b6b;
+        }
+
+        .resource-item.requested {
+            border-left-color: #ffa726;
+        }
+
+        .thread-item.waiting {
+            border-left-color: #ffa726;
+        }
+
+        .thread-item.terminated {
+            border-left-color: #ef5350;
+            opacity: 0.7;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-available { background: #4caf50; }
+        .status-allocated { background: #ff6b6b; }
+        .status-requested { background: #ffa726; }
+        .status-running { background: #4caf50; }
+        .status-waiting { background: #ffa726; }
+        .status-terminated { background: #ef5350; }
+        .status-blocked { background: #9e9e9e; }
+
+        .log-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px 10px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .log-entry:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .log-info { border-left: 3px solid #2196f3; }
+        .log-success { border-left: 3px solid #4caf50; }
+        .log-warning { border-left: 3px solid #ffa726; }
+        .log-error { border-left: 3px solid #f44336; }
+        .log-deadlock { 
+            border-left: 3px solid #ff6b6b; 
+            background: rgba(255, 107, 107, 0.1);
+            animation: pulse 2s infinite;
+        }
+
+        .matrix-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+        }
+
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .matrix-table th, .matrix-table td {
+            padding: 8px 12px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .matrix-table th {
+            background: rgba(255, 255, 255, 0.2);
+            font-weight: 600;
+        }
+
+        .matrix-table td.allocated {
+            background: rgba(255, 107, 107, 0.3);
+            color: #ff6b6b;
+            font-weight: 600;
+        }
+
+        .matrix-table td.requested {
+            background: rgba(255, 167, 38, 0.3);
+            color: #ffa726;
+            font-weight: 600;
+        }
+
+        .graph-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .graph-svg {
+            width: 100%;
+            height: 450px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .node:hover {
+            transform: scale(1.1);
+        }
+
+        .node-circle {
+            fill: #4ecdc4;
+            stroke: #ffffff;
+            stroke-width: 2;
+        }
+
+        .node-circle.resource {
+            fill: #ff6b6b;
+        }
+
+        .node-circle.waiting {
+            fill: #ffa726;
+        }
+
+        .node-circle.terminated {
+            fill: #ef5350;
+        }
+
+        .edge {
+            stroke: #ffffff;
+            stroke-width: 2;
+            marker-end: url(#arrowhead);
+            opacity: 0.7;
+        }
+
+        .node-text {
+            font-family: 'Segoe UI', sans-serif;
+            font-weight: bold;
+            font-size: 14px;
+            fill: #ffffff;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+        }
+
+        .node-label {
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 12px;
+            fill: #ffffff;
+            text-anchor: middle;
+            opacity: 0.9;
+            pointer-events: none;
+        }
+
+        .edge-label {
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 11px;
+            fill: #ffffff;
+            text-anchor: middle;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .priority-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #4caf50, #ffa726, #ff6b6b);
+            margin-top: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .priority-indicator {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 10px;
+            background: #ffffff;
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+            transition: left 0.3s ease;
+        }
+
+        .resolution-history {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .resolution-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #4ecdc4;
+            transition: all 0.3s ease;
+        }
+
+        .resolution-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .resolution-item.termination {
+            border-left-color: #ff6b6b;
+        }
+
+        .resolution-item.preemption {
+            border-left-color: #ffa726;
+        }
+
+        .resolution-item.rollback {
+            border-left-color: #9c27b0;
+        }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes gradientShift {
+            0%, 100% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .control-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(76, 175, 80, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.error {
+            background: rgba(244, 67, 54, 0.9);
+        }
+
+        .notification.warning {
+            background: rgba(255, 167, 38, 0.9);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Deadlock Detection & Resolution System</h1>
+            <p>Advanced Multi-Threaded Server Environment Simulator</p>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-grid">
+                <div class="control-group">
+                    <label>Number of Threads: <span id="thread-value">5</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="thread-slider" class="slider" min="3" max="10" value="5">
+                        <div class="slider-value" id="thread-display">5</div>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <label>Number of Resources: <span id="resource-value">4</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="resource-slider" class="slider" min="2" max="8" value="4">
+                        <div class="slider-value" id="resource-display">4</div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Simulation Speed</label>
+                    <div class="slider-container">
+                        <input type="range" id="speed-slider" class="slider" min="500" max="3000" value="1500" step="100">
+                        <div class="slider-value" id="speed-display">1.5s</div>
+                    </div>
+                </div>
+
+                <div class="control-group" style="display: flex; flex-direction: row; gap: 10px; align-items: end;">
+                    <button class="btn btn-primary" onclick="initializeSystem()">🚀 Initialize</button>
+                    <button class="btn btn-success" id="start-btn" onclick="startSimulation()">▶️ Start</button>
+                    <button class="btn btn-danger" id="stop-btn" onclick="stopSimulation()" disabled>⏸️ Stop</button>
+                    <button class="btn btn-info" onclick="clearLogs()">🗑️ Clear</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>📊 System Statistics</h3>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value" id="deadlocks-detected">0</span>
+                        <div class="stat-label">Deadlocks Detected</div>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="deadlocks-resolved">0</span>
+                        <div class="stat-label">Deadlocks Resolved</div>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="threads-terminated">0</span>
+                        <div class="stat-label">Threads Terminated</div>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="resources-preempted">0</span>
+                        <div class="stat-label">Resources Preempted</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>💾 Resource Status</h3>
+                <div class="resource-grid" id="resource-grid">
+                    <div style="text-align: center; opacity: 0.6; padding: 20px;">
+                        Initialize system to view resources
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🧵 Thread Status</h3>
+                <div class="thread-grid" id="thread-grid">
+                    <div style="text-align: center; opacity: 0.6; padding: 20px;">
+                        Initialize system to view threads
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📋 Activity Log</h3>
+                <div class="log-container" id="log-container">
+                    <div class="log-entry log-info">
+                        [SYSTEM] Welcome to Deadlock Detection & Resolution System
+                    </div>
+                    <div class="log-entry log-info">
+                        [SYSTEM] Click 'Initialize' to begin simulation setup
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>🔗 Wait-For Graph</h3>
+                <div class="graph-container" id="graph-container">
+                    <svg class="graph-svg" id="wait-for-graph">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="10" markerHeight="7" 
+                             refX="9" refY="3.5" orient="auto">
+                              <polygon points="0 0, 10 3.5, 0 7" fill="#ffffff" />
+                            </marker>
+                        </defs>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📈 Allocation Matrix</h3>
+                <div class="matrix-container" id="allocation-matrix">
+                    <div style="text-align: center; opacity: 0.6; padding: 20px;">
+                        Initialize system to view allocation matrix
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📋 Request Matrix</h3>
+                <div class="matrix-container" id="request-matrix">
+                    <div style="text-align: center; opacity: 0.6; padding: 20px;">
+                        Initialize system to view request matrix
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🔧 Resolution History</h3>
+                <div class="resolution-history" id="resolution-history">
+                    <div style="text-align: center; opacity: 0.6; padding: 20px;">
+                        No deadlock resolutions yet
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // System State
+        let systemState = {
+            threads: {},
+            resources: {},
+            allocationMatrix: {},
+            requestMatrix: {},
+            waitForGraph: {},
+            stats: {
+                deadlocksDetected: 0,
+                deadlocksResolved: 0,
+                threadsTerminated: 0,
+                resourcesPreempted: 0
+            },
+            resolutionHistory: [],
+            isRunning: false,
+            simulationInterval: null,
+            detectionCount: 0
+        };
+
+        // Resource and Thread States
+        const ResourceState = {
+            AVAILABLE: 'Available',
+            ALLOCATED: 'Allocated',
+            REQUESTED: 'Requested'
+        };
+
+        const ThreadState = {
+            RUNNING: 'Running',
+            WAITING: 'Waiting',
+            TERMINATED: 'Terminated',
+            BLOCKED: 'Blocked'
+        };
+
+        const ResolutionStrategy = {
+            THREAD_TERMINATION: 'Thread Termination',
+            RESOURCE_PREEMPTION: 'Resource Preemption',
+            ROLLBACK: 'Rollback'
+        };
+
+        // Slider Updates
+        document.getElementById('thread-slider').addEventListener('input', function() {
+            const value = this.value;
+            document.getElementById('thread-value').textContent = value;
+            document.getElementById('thread-display').textContent = value;
+        });
+
+        document.getElementById('resource-slider').addEventListener('input', function() {
+            const value = this.value;
+            document.getElementById('resource-value').textContent = value;
+            document.getElementById('resource-display').textContent = value;
+        });
+
+        document.getElementById('speed-slider').addEventListener('input', function() {
+            const value = this.value;
+            const seconds = (value / 1000).toFixed(1);
+            document.getElementById('speed-display').textContent = seconds + 's';
+        });
+
+        // Resource Class
+        class Resource {
+            constructor(id, name) {
+                this.id = id;
+                this.name = name;
+                this.state = ResourceState.AVAILABLE;
+                this.allocatedTo = null;
+                this.requestedBy = new Set();
+            }
+        }
+
+        // Thread Class
+        class ServerThread {
+            constructor(id, name) {
+                this.id = id;
+                this.name = name;
+                this.state = ThreadState.RUNNING;
+                this.allocatedResources = new Set();
+                this.requestedResources = new Set();
+                this.priority = Math.floor(Math.random() * 10) + 1;
+                this.startTime = Date.now();
+            }
+        }
+
+        // Initialize System
+        function initializeSystem() {
+            const numThreads = parseInt(document.getElementById('thread-slider').value);
+            const numResources = parseInt(document.getElementById('resource-slider').value);
+
+            // Reset system state
+            systemState.threads = {};
+            systemState.resources = {};
+            systemState.allocationMatrix = {};
+            systemState.requestMatrix = {};
+            systemState.waitForGraph = {};
+            systemState.stats = {
+                deadlocksDetected: 0,
+                deadlocksResolved: 0,
+                threadsTerminated: 0,
+                resourcesPreempted: 0
+            };
+            systemState.resolutionHistory = [];
+
+            // Create resources
+            const resourceNames = ['Database', 'File_System', 'Network_Port', 'Memory_Pool', 'Cache', 'Print_Queue', 'CPU_Core', 'Storage'];
+            for (let i = 0; i < numResources; i++) {
+                const resource = new Resource(`R${i}`, resourceNames[i % resourceNames.length]);
+                systemState.resources[resource.id] = resource;
+            }
+
+            // Create threads
+            const threadNames = ['WebHandler', 'DBWorker', 'FileProcessor', 'NetworkManager', 'CacheUpdater', 'AuthService', 'Logger', 'Scheduler'];
+            for (let i = 0; i < numThreads; i++) {
+                const thread = new ServerThread(`T${i}`, threadNames[i % threadNames.length]);
+                systemState.threads[thread.id] = thread;
+            }
+
+            updateAllDisplays();
+            logMessage(`System initialized with ${numThreads} threads and ${numResources} resources`, 'success');
+            showNotification(`System initialized successfully!`, 'success');
+        }
+
+        // Start Simulation
+        function startSimulation() {
+            if (Object.keys(systemState.threads).length === 0) {
+                showNotification('Please initialize system first!', 'error');
+                return;
+            }
+
+            systemState.isRunning = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('stop-btn').disabled = false;
+
+            const speed = parseInt(document.getElementById('speed-slider').value);
+            systemState.simulationInterval = setInterval(simulateStep, speed);
+
+            logMessage('🚀 Simulation started', 'success');
+            showNotification('Simulation started!', 'success');
+        }
+
+        // Stop Simulation
+        function stopSimulation() {
+            systemState.isRunning = false;
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('stop-btn').disabled = true;
+
+            if (systemState.simulationInterval) {
+                clearInterval(systemState.simulationInterval);
+                systemState.simulationInterval = null;
+            }
+
+            logMessage('🛑 Simulation stopped', 'warning');
+            showNotification('Simulation stopped!', 'warning');
+        }
+
+        // Simulate Step
+        function simulateStep() {
+            const threads = Object.keys(systemState.threads);
+            const resources = Object.keys(systemState.resources);
+
+            if (threads.length === 0 || resources.length === 0) return;
+
+            // Random resource request
+            const threadId = threads[Math.floor(Math.random() * threads.length)];
+            const resourceId = resources[Math.floor(Math.random() * resources.length)];
+
+            const thread = systemState.threads[threadId];
+            const resource = systemState.resources[resourceId];
+
+            if (thread.state === ThreadState.TERMINATED) return;
+
+            // Simulate resource request
+            if (!thread.allocatedResources.has(resourceId) && !thread.requestedResources.has(resourceId)) {
+                if (resource.allocatedTo === null) {
+                    // Allocate resource
+                    resource.allocatedTo = threadId;
+                    resource.state = ResourceState.ALLOCATED;
+                    thread.allocatedResources.add(resourceId);
+                    logMessage(`✅ Resource ${resourceId} allocated to ${threadId}`, 'success');
+                } else {
+                    // Add to request queue
+                    thread.requestedResources.add(resourceId);
+                    resource.requestedBy.add(threadId);
+                    thread.state = ThreadState.WAITING;
+                    logMessage(`⏳ Thread ${threadId} waiting for resource ${resourceId}`, 'info');
+                }
+            }
+
+            // Check for deadlock
+            updateMatrices();
+            buildWaitForGraph();
+            const cycle = detectDeadlock();
+
+            if (cycle) {
+                systemState.stats.deadlocksDetected++;
+                logMessage(`🚨 DEADLOCK DETECTED! Cycle: ${cycle.join(' → ')} → ${cycle[0]}`, 'error');
+                
+                // Resolve deadlock
+                const strategy = Object.values(ResolutionStrategy)[Math.floor(Math.random() * 3)];
+                resolveDeadlock(cycle, strategy);
+            }
+
+            updateAllDisplays();
+        }
+
+        // Update Matrices
+        function updateMatrices() {
+            const threads = Object.keys(systemState.threads);
+            const resources = Object.keys(systemState.resources);
+
+            // Allocation Matrix
+            systemState.allocationMatrix = {};
+            threads.forEach(threadId => {
+                systemState.allocationMatrix[threadId] = {};
+                resources.forEach(resourceId => {
+                    const thread = systemState.threads[threadId];
+                    systemState.allocationMatrix[threadId][resourceId] = 
+                        thread.allocatedResources.has(resourceId) ? 1 : 0;
+                });
+            });
+
+            // Request Matrix
+            systemState.requestMatrix = {};
+            threads.forEach(threadId => {
+                systemState.requestMatrix[threadId] = {};
+                resources.forEach(resourceId => {
+                    const thread = systemState.threads[threadId];
+                    systemState.requestMatrix[threadId][resourceId] = 
+                        thread.requestedResources.has(resourceId) ? 1 : 0;
+                });
+            });
+        }
+
+        // Build Wait-For Graph
+        function buildWaitForGraph() {
+            systemState.waitForGraph = {};
+            
+            Object.keys(systemState.threads).forEach(threadId => {
+                systemState.waitForGraph[threadId] = new Set();
+                const thread = systemState.threads[threadId];
+                
+                thread.requestedResources.forEach(resourceId => {
+                    const resource = systemState.resources[resourceId];
+                    if (resource.allocatedTo && resource.allocatedTo !== threadId) {
+                        systemState.waitForGraph[threadId].add(resource.allocatedTo);
+                    }
+                });
+            });
+        }
+
+        // Detect Deadlock using DFS
+        function detectDeadlock() {
+            const visited = new Set();
+            const recStack = new Set();
+            
+            function dfs(node, path) {
+                if (recStack.has(node)) {
+                    const cycleStart = path.indexOf(node);
+                    return path.slice(cycleStart);
+                }
+                if (visited.has(node)) return null;
+                
+                visited.add(node);
+                recStack.add(node);
+                path.push(node);
+                
+                const neighbors = systemState.waitForGraph[node] || new Set();
+                for (let neighbor of neighbors) {
+                    const cycle = dfs(neighbor, [...path]);
+                    if (cycle) return cycle;
+                }
+                
+                recStack.delete(node);
+                return null;
+            }
+            
+            for (let threadId of Object.keys(systemState.threads)) {
+                if (!visited.has(threadId)) {
+                    const cycle = dfs(threadId, []);
+                    if (cycle) return cycle;
+                }
+            }
+            
+            return null;
+        }
+
+        // Resolve Deadlock
+        function resolveDeadlock(cycle, strategy) {
+            const timestamp = new Date().toLocaleTimeString();
+            
+            switch (strategy) {
+                case ResolutionStrategy.THREAD_TERMINATION:
+                    const targetThread = getLowestPriorityThread(cycle);
+                    if (targetThread) {
+                        terminateThread(targetThread);
+                        systemState.stats.threadsTerminated++;
+                        systemState.stats.deadlocksResolved++;
+                        
+                        systemState.resolutionHistory.push({
+                            strategy: strategy,
+                            target: targetThread,
+                            cycle: [...cycle],
+                            timestamp: timestamp
+                        });
+                        
+                        logMessage(`🔧 Deadlock resolved by terminating thread ${targetThread}`, 'success');
+                    }
+                    break;
+                    
+                case ResolutionStrategy.RESOURCE_PREEMPTION:
+                    const preemptTarget = cycle[0];
+                    const preemptedResources = preemptResourcesFromThread(preemptTarget);
+                    if (preemptedResources.length > 0) {
+                        systemState.stats.resourcesPreempted += preemptedResources.length;
+                        systemState.stats.deadlocksResolved++;
+                        
+                        systemState.resolutionHistory.push({
+                            strategy: strategy,
+                            target: preemptTarget,
+                            resources: preemptedResources,
+                            cycle: [...cycle],
+                            timestamp: timestamp
+                        });
+                        
+                        logMessage(`🔧 Deadlock resolved by preempting resources ${preemptedResources.join(', ')} from ${preemptTarget}`, 'success');
+                    }
+                    break;
+                    
+                case ResolutionStrategy.ROLLBACK:
+                    const rollbackTarget = cycle[Math.floor(Math.random() * cycle.length)];
+                    rollbackThread(rollbackTarget);
+                    systemState.stats.deadlocksResolved++;
+                    
+                    systemState.resolutionHistory.push({
+                        strategy: strategy,
+                        target: rollbackTarget,
+                        cycle: [...cycle],
+                        timestamp: timestamp
+                    });
+                    
+                    logMessage(`🔧 Deadlock resolved by rolling back thread ${rollbackTarget}`, 'success');
+                    break;
+            }
+        }
+
+        // Get Lowest Priority Thread
+        function getLowestPriorityThread(cycle) {
+            let minPriority = Infinity;
+            let targetThread = null;
+            
+            cycle.forEach(threadId => {
+                const thread = systemState.threads[threadId];
+                if (thread.priority < minPriority) {
+                    minPriority = thread.priority;
+                    targetThread = threadId;
+                }
+            });
+            
+            return targetThread;
+        }
+
+        // Terminate Thread
+        function terminateThread(threadId) {
+            const thread = systemState.threads[threadId];
+            thread.state = ThreadState.TERMINATED;
+            
+            // Release all allocated resources
+            thread.allocatedResources.forEach(resourceId => {
+                const resource = systemState.resources[resourceId];
+                resource.allocatedTo = null;
+                resource.state = ResourceState.AVAILABLE;
+            });
+            
+            thread.allocatedResources.clear();
+            thread.requestedResources.clear();
+        }
+
+        // Preempt Resources from Thread
+        function preemptResourcesFromThread(threadId) {
+            const thread = systemState.threads[threadId];
+            const preemptedResources = [...thread.allocatedResources];
+            
+            thread.allocatedResources.forEach(resourceId => {
+                const resource = systemState.resources[resourceId];
+                resource.allocatedTo = null;
+                resource.state = ResourceState.AVAILABLE;
+            });
+            
+            thread.allocatedResources.clear();
+            return preemptedResources;
+        }
+
+        // Rollback Thread
+        function rollbackThread(threadId) {
+            const thread = systemState.threads[threadId];
+            
+            // Release some resources (simulation of rollback)
+            const resourcesToRelease = [...thread.allocatedResources].slice(0, 
+                Math.ceil(thread.allocatedResources.size / 2));
+            
+            resourcesToRelease.forEach(resourceId => {
+                const resource = systemState.resources[resourceId];
+                resource.allocatedTo = null;
+                resource.state = ResourceState.AVAILABLE;
+                thread.allocatedResources.delete(resourceId);
+            });
+            
+            // Clear some requests
+            const requestsToCancel = [...thread.requestedResources].slice(0, 
+                Math.ceil(thread.requestedResources.size / 2));
+            
+            requestsToCancel.forEach(resourceId => {
+                const resource = systemState.resources[resourceId];
+                resource.requestedBy.delete(threadId);
+                thread.requestedResources.delete(resourceId);
+            });
+            
+            thread.state = ThreadState.RUNNING;
+        }
+
+        // Update All Displays
+        function updateAllDisplays() {
+            updateStatistics();
+            updateResourceGrid();
+            updateThreadGrid();
+            updateMatrixDisplays();
+            updateWaitForGraphVisualization();
+            updateResolutionHistory();
+        }
+
+        // Update Statistics
+        function updateStatistics() {
+            document.getElementById('deadlocks-detected').textContent = systemState.stats.deadlocksDetected;
+            document.getElementById('deadlocks-resolved').textContent = systemState.stats.deadlocksResolved;
+            document.getElementById('threads-terminated').textContent = systemState.stats.threadsTerminated;
+            document.getElementById('resources-preempted').textContent = systemState.stats.resourcesPreempted;
+        }
+
+        // Update Resource Grid
+        function updateResourceGrid() {
+            const grid = document.getElementById('resource-grid');
+            
+            if (Object.keys(systemState.resources).length === 0) {
+                grid.innerHTML = '<div style="text-align: center; opacity: 0.6; padding: 20px;">Initialize system to view resources</div>';
+                return;
+            }
+            
+            grid.innerHTML = '';
+            
+            Object.values(systemState.resources).forEach(resource => {
+                const div = document.createElement('div');
+                div.className = `resource-item ${resource.state.toLowerCase()}`;
+                
+                const statusClass = `status-${resource.state.toLowerCase()}`;
+                const requestedBy = Array.from(resource.requestedBy).join(', ') || 'None';
+                const allocatedTo = resource.allocatedTo || 'None';
+                
+                div.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <strong>${resource.id} (${resource.name})</strong>
+                        <span class="status-indicator ${statusClass}"></span>
+                    </div>
+                    <div style="font-size: 0.9rem; opacity: 0.8;">
+                        Status: ${resource.state}<br>
+                        Allocated to: ${allocatedTo}<br>
+                        Requested by: ${requestedBy}
+                    </div>
+                `;
+                
+                grid.appendChild(div);
+            });
+        }
+
+        // Update Thread Grid
+        function updateThreadGrid() {
+            const grid = document.getElementById('thread-grid');
+            
+            if (Object.keys(systemState.threads).length === 0) {
+                grid.innerHTML = '<div style="text-align: center; opacity: 0.6; padding: 20px;">Initialize system to view threads</div>';
+                return;
+            }
+            
+            grid.innerHTML = '';
+            
+            Object.values(systemState.threads).forEach(thread => {
+                const div = document.createElement('div');
+                div.className = `thread-item ${thread.state.toLowerCase()}`;
+                
+                const statusClass = `status-${thread.state.toLowerCase()}`;
+                const allocated = Array.from(thread.allocatedResources).join(', ') || 'None';
+                const requested = Array.from(thread.requestedResources).join(', ') || 'None';
+                
+                div.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <strong>${thread.id} (${thread.name})</strong>
+                        <span class="status-indicator ${statusClass}"></span>
+                    </div>
+                    <div style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 8px;">
+                        State: ${thread.state} | Priority: ${thread.priority}<br>
+                        Allocated: ${allocated}<br>
+                        Requested: ${requested}
+                    </div>
+                    <div class="priority-bar">
+                        <div class="priority-indicator" style="left: ${(thread.priority - 1) * 10}%"></div>
+                    </div>
+                `;
+                
+                grid.appendChild(div);
+            });
+        }
+
+        // Update Matrix Displays
+        function updateMatrixDisplays() {
+            updateMatrix('allocation-matrix', systemState.allocationMatrix, 'Allocation Matrix');
+            updateMatrix('request-matrix', systemState.requestMatrix, 'Request Matrix');
+        }
+
+        function updateMatrix(containerId, matrix, title) {
+            const container = document.getElementById(containerId);
+            
+            if (Object.keys(matrix).length === 0) {
+                container.innerHTML = `<div style="text-align: center; opacity: 0.6; padding: 20px;">Initialize system to view ${title.toLowerCase()}</div>`;
+                return;
+            }
+            
+            const threads = Object.keys(systemState.threads);
+            const resources = Object.keys(systemState.resources);
+            
+            let html = `<table class="matrix-table">
+                <tr><th>${title}</th>`;
+            
+            resources.forEach(resourceId => {
+                html += `<th>${resourceId}</th>`;
+            });
+            html += '</tr>';
+            
+            threads.forEach(threadId => {
+                html += `<tr><th>${threadId}</th>`;
+                resources.forEach(resourceId => {
+                    const value = matrix[threadId][resourceId];
+                    const cellClass = value === 1 ? (title.includes('Allocation') ? 'allocated' : 'requested') : '';
+                    html += `<td class="${cellClass}">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            
+            html += '</table>';
+            container.innerHTML = html;
+        }
+
+        // Update Wait-For Graph Visualization
+        function updateWaitForGraphVisualization() {
+            const svg = document.getElementById('wait-for-graph');
+            const container = document.getElementById('graph-container');
+            
+            // Get actual container dimensions
+            const containerRect = container.getBoundingClientRect();
+            const width = Math.max(800, containerRect.width - 40);
+            const height = 450;
+            
+            // Set SVG dimensions
+            svg.setAttribute('width', width);
+            svg.setAttribute('height', height);
+            svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+            
+            svg.innerHTML = `
+                <defs>
+                    <marker id="arrowhead" markerWidth="12" markerHeight="10" 
+                     refX="11" refY="5" orient="auto" markerUnits="strokeWidth">
+                      <polygon points="0 0, 12 5, 0 10" fill="#ffffff" opacity="0.8"/>
+                    </marker>
+                    <marker id="arrowhead-deadlock" markerWidth="12" markerHeight="10" 
+                     refX="11" refY="5" orient="auto" markerUnits="strokeWidth">
+                      <polygon points="0 0, 12 5, 0 10" fill="#ff6b6b"/>
+                    </marker>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                        <feMerge> 
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+            `;
+            
+            if (Object.keys(systemState.threads).length === 0) {
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', width / 2);
+                text.setAttribute('y', height / 2);
+                text.setAttribute('text-anchor', 'middle');
+                text.setAttribute('fill', '#ffffff');
+                text.setAttribute('font-size', '18');
+                text.setAttribute('opacity', '0.6');
+                text.textContent = 'Initialize system to view wait-for graph';
+                svg.appendChild(text);
+                return;
+            }
+            
+            const threads = Object.keys(systemState.threads);
+            const radius = 35; // Larger node radius
+            
+            // Calculate optimal positions for nodes
+            const positions = calculateOptimalPositions(threads, width, height, radius);
+            
+            // Detect current deadlock cycle for highlighting
+            const currentCycle = detectDeadlock();
+            
+            // Draw edges (wait-for relationships) first
+            Object.keys(systemState.waitForGraph).forEach(fromThread => {
+                systemState.waitForGraph[fromThread].forEach(toThread => {
+                    if (positions[fromThread] && positions[toThread]) {
+                        drawEdge(svg, positions[fromThread], positions[toThread], radius, 
+                               fromThread, toThread, currentCycle);
+                    }
+                });
+            });
+            
+            // Draw nodes on top of edges
+            threads.forEach(threadId => {
+                const thread = systemState.threads[threadId];
+                const pos = positions[threadId];
+                
+                drawNode(svg, pos, thread, radius, currentCycle);
+            });
+            
+            // Add legend
+            drawLegend(svg, width, height);
+        }
+
+        // Calculate optimal positions for nodes
+        function calculateOptimalPositions(threads, width, height, radius) {
+            const positions = {};
+            const padding = radius + 20;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            
+            if (threads.length === 0) return positions;
+            
+            if (threads.length === 1) {
+                positions[threads[0]] = { x: centerX, y: centerY };
+                return positions;
+            }
+            
+            if (threads.length <= 6) {
+                // Circular layout for small number of threads
+                const circleRadius = Math.min((width - 2 * padding) / 3, (height - 2 * padding) / 3);
+                
+                threads.forEach((threadId, index) => {
+                    const angle = (index / threads.length) * 2 * Math.PI - Math.PI / 2;
+                    positions[threadId] = {
+                        x: centerX + circleRadius * Math.cos(angle),
+                        y: centerY + circleRadius * Math.sin(angle)
+                    };
+                });
+            } else {
+                // Grid layout for larger number of threads
+                const cols = Math.ceil(Math.sqrt(threads.length));
+                const rows = Math.ceil(threads.length / cols);
+                
+                const availableWidth = width - 2 * padding;
+                const availableHeight = height - 2 * padding - 60; // Space for legend
+                
+                const cellWidth = availableWidth / cols;
+                const cellHeight = availableHeight / rows;
+                
+                threads.forEach((threadId, index) => {
+                    const row = Math.floor(index / cols);
+                    const col = index % cols;
+                    
+                    positions[threadId] = {
+                        x: padding + col * cellWidth + cellWidth / 2,
+                        y: padding + row * cellHeight + cellHeight / 2
+                    };
+                });
+            }
+            
+            return positions;
+        }
+
+        // Draw edge between two nodes
+        function drawEdge(svg, from, to, radius, fromThreadId, toThreadId, currentCycle) {
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            
+            if (length === 0) return; // Same node
+            
+            const unitX = dx / length;
+            const unitY = dy / length;
+            
+            // Calculate start and end points on circle perimeter
+            const fromX = from.x + radius * unitX;
+            const fromY = from.y + radius * unitY;
+            const toX = to.x - (radius + 10) * unitX; // Extra space for arrow
+            const toY = to.y - (radius + 10) * unitY;
+            
+            // Check if this edge is part of deadlock cycle
+            const isDeadlockEdge = currentCycle && 
+                currentCycle.includes(fromThreadId) && 
+                currentCycle.includes(toThreadId);
+            
+            // Create path for curved edge if multiple edges exist
+            const midX = (fromX + toX) / 2;
+            const midY = (fromY + toY) / 2;
+            
+            // Add slight curve to avoid overlapping edges
+            const perpX = -unitY * 20;
+            const perpY = unitX * 20;
+            const controlX = midX + perpX;
+            const controlY = midY + perpY;
+            
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', `M ${fromX} ${fromY} Q ${controlX} ${controlY} ${toX} ${toY}`);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', isDeadlockEdge ? '#ff6b6b' : '#ffffff');
+            path.setAttribute('stroke-width', isDeadlockEdge ? '4' : '2');
+            path.setAttribute('opacity', isDeadlockEdge ? '1' : '0.7');
+            path.setAttribute('marker-end', isDeadlockEdge ? 'url(#arrowhead-deadlock)' : 'url(#arrowhead)');
+            
+            if (isDeadlockEdge) {
+                path.setAttribute('filter', 'url(#glow)');
+                path.style.animation = 'pulse 1.5s infinite';
+            }
+            
+            svg.appendChild(path);
+            
+            // Add edge label showing what resource is being waited for
+            const thread = systemState.threads[fromThreadId];
+            const waitingForResources = Array.from(thread.requestedResources).filter(resourceId => {
+                const resource = systemState.resources[resourceId];
+                return resource.allocatedTo === toThreadId;
+            });
+            
+            if (waitingForResources.length > 0) {
+                const labelText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                labelText.setAttribute('x', controlX);
+                labelText.setAttribute('y', controlY - 5);
+                labelText.setAttribute('class', 'edge-label');
+                labelText.textContent = waitingForResources.join(',');
+                
+                // Add background rect for better readability
+                const bbox = labelText.getBBox ? labelText.getBBox() : {width: 30, height: 15};
+                const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                bgRect.setAttribute('x', controlX - bbox.width/2 - 3);
+                bgRect.setAttribute('y', controlY - bbox.height - 2);
+                bgRect.setAttribute('width', bbox.width + 6);
+                bgRect.setAttribute('height', bbox.height + 4);
+                bgRect.setAttribute('fill', 'rgba(0, 0, 0, 0.7)');
+                bgRect.setAttribute('rx', '3');
+                
+                svg.appendChild(bgRect);
+                svg.appendChild(labelText);
+            }
+        }
+
+        // Draw node
+        function drawNode(svg, pos, thread, radius, currentCycle) {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'node');
+            g.style.cursor = 'pointer';
+            
+            // Determine node color based on state
+            let fillColor = '#4ecdc4';
+            switch (thread.state) {
+                case ThreadState.WAITING:
+                    fillColor = '#ffa726';
+                    break;
+                case ThreadState.TERMINATED:
+                    fillColor = '#ef5350';
+                    break;
+                case ThreadState.BLOCKED:
+                    fillColor = '#9e9e9e';
+                    break;
+                case ThreadState.RUNNING:
+                    fillColor = '#4caf50';
+                    break;
+            }
+            
+            // Highlight if part of deadlock cycle
+            const isInCycle = currentCycle && currentCycle.includes(thread.id);
+            if (isInCycle) {
+                fillColor = '#ff6b6b';
+                g.setAttribute('filter', 'url(#glow)');
+                g.style.animation = 'pulse 1.5s infinite';
+            }
+            
+            // Draw outer ring for priority indication
+            const outerRing = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            outerRing.setAttribute('cx', pos.x);
+            outerRing.setAttribute('cy', pos.y);
+            outerRing.setAttribute('r', radius + 3);
+            outerRing.setAttribute('fill', 'none');
+            outerRing.setAttribute('stroke', fillColor);
+            outerRing.setAttribute('stroke-width', thread.priority / 2);
+            outerRing.setAttribute('opacity', '0.5');
+            
+            // Main circle
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', pos.x);
+            circle.setAttribute('cy', pos.y);
+            circle.setAttribute('r', radius);
+            circle.setAttribute('fill', fillColor);
+            circle.setAttribute('stroke', '#ffffff');
+            circle.setAttribute('stroke-width', '3');
+            
+            // Thread ID text
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x', pos.x);
+            text.setAttribute('y', pos.y - 5);
+            text.setAttribute('class', 'node-text');
+            text.textContent = thread.id;
+            
+            // Thread name and state
+            const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label.setAttribute('x', pos.x);
+            label.setAttribute('y', pos.y + 8);
+            label.setAttribute('class', 'node-label');
+            label.textContent = thread.name;
+            
+            // State indicator
+            const stateLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            stateLabel.setAttribute('x', pos.x);
+            stateLabel.setAttribute('y', pos.y + radius + 20);
+            stateLabel.setAttribute('class', 'node-label');
+            stateLabel.setAttribute('font-size', '10');
+            stateLabel.textContent = `${thread.state} (P:${thread.priority})`;
+            
+            // Resource allocation indicator
+            const allocatedCount = thread.allocatedResources.size;
+            const requestedCount = thread.requestedResources.size;
+            
+            if (allocatedCount > 0 || requestedCount > 0) {
+                const resourceLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                resourceLabel.setAttribute('x', pos.x);
+                resourceLabel.setAttribute('y', pos.y + radius + 35);
+                resourceLabel.setAttribute('class', 'node-label');
+                resourceLabel.setAttribute('font-size', '9');
+                resourceLabel.textContent = `A:${allocatedCount} R:${requestedCount}`;
+                g.appendChild(resourceLabel);
+            }
+            
+            g.appendChild(outerRing);
+            g.appendChild(circle);
+            g.appendChild(text);
+            g.appendChild(label);
+            g.appendChild(stateLabel);
+            
+            // Add hover effect
+            g.addEventListener('mouseenter', function() {
+                circle.setAttribute('r', radius + 5);
+                g.setAttribute('transform', `scale(1.1)`);
+                g.style.transformOrigin = `${pos.x}px ${pos.y}px`;
+            });
+            
+            g.addEventListener('mouseleave', function() {
+                circle.setAttribute('r', radius);
+                g.setAttribute('transform', 'scale(1)');
+            });
+            
+            svg.appendChild(g);
+        }
+
+        // Draw legend
+        function drawLegend(svg, width, height) {
+            const legendY = height - 50;
+            const legendItems = [
+                { color: '#4caf50', label: 'Running', x: 50 },
+                { color: '#ffa726', label: 'Waiting', x: 150 },
+                { color: '#ef5350', label: 'Terminated', x: 250 },
+                { color: '#ff6b6b', label: 'Deadlocked', x: 360 }
+            ];
+            
+            // Legend background
+            const legendBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            legendBg.setAttribute('x', 20);
+            legendBg.setAttribute('y', legendY - 20);
+            legendBg.setAttribute('width', width - 40);
+            legendBg.setAttribute('height', 40);
+            legendBg.setAttribute('fill', 'rgba(0, 0, 0, 0.3)');
+            legendBg.setAttribute('rx', '10');
+            svg.appendChild(legendBg);
+            
+            legendItems.forEach(item => {
+                if (item.x < width - 100) {
+                    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.setAttribute('cx', item.x);
+                    circle.setAttribute('cy', legendY);
+                    circle.setAttribute('r', '8');
+                    circle.setAttribute('fill', item.color);
+                    circle.setAttribute('stroke', '#ffffff');
+                    circle.setAttribute('stroke-width', '1');
+                    
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', item.x + 15);
+                    text.setAttribute('y', legendY + 4);
+                    text.setAttribute('fill', '#ffffff');
+                    text.setAttribute('font-size', '12');
+                    text.textContent = item.label;
+                    
+                    svg.appendChild(circle);
+                    svg.appendChild(text);
+                }
+            });
+        }
+
+        // Update Resolution History
+        function updateResolutionHistory() {
+            const container = document.getElementById('resolution-history');
+            
+            if (systemState.resolutionHistory.length === 0) {
+                container.innerHTML = '<div style="text-align: center; opacity: 0.6; padding: 20px;">No deadlock resolutions yet</div>';
+                return;
+            }
+            
+            container.innerHTML = '';
+            
+            systemState.resolutionHistory.slice(-10).reverse().forEach((resolution, index) => {
+                const div = document.createElement('div');
+                const strategyClass = resolution.strategy.toLowerCase().replace(' ', '');
+                div.className = `resolution-item ${strategyClass}`;
+                
+                let details = '';
+                if (resolution.resources) {
+                    details = `Resources: ${resolution.resources.join(', ')}`;
+                } else {
+                    details = `Target: ${resolution.target}`;
+                }
+                
+                div.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <strong>Resolution #${systemState.resolutionHistory.length - index}</strong>
+                        <span style="font-size: 0.8rem; opacity: 0.8;">${resolution.timestamp}</span>
+                    </div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">
+                        Strategy: ${resolution.strategy}<br>
+                        ${details}<br>
+                        Cycle: ${resolution.cycle.join(' → ')} → ${resolution.cycle[0]}
+                    </div>
+                `;
+                
+                container.appendChild(div);
+            });
+        }
+
+        // Log Message
+        function logMessage(message, type = 'info') {
+            const logContainer = document.getElementById('log-container');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            if (type === 'error' && message.includes('DEADLOCK')) {
+                logEntry.classList.add('log-deadlock');
+            }
+            
+            logEntry.innerHTML = `<span style="opacity: 0.7;">[${timestamp}]</span> ${message}`;
+            
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // Keep only last 100 log entries
+            while (logContainer.children.length > 100) {
+                logContainer.removeChild(logContainer.firstChild);
+            }
+        }
+
+        // Clear Logs
+        function clearLogs() {
+            const logContainer = document.getElementById('log-container');
+            logContainer.innerHTML = `
+                <div class="log-entry log-info">
+                    [SYSTEM] Log cleared
+                </div>
+            `;
+            showNotification('Logs cleared!', 'success');
+        }
+
+        // Show Notification
+        function showNotification(message, type = 'success') {
+            // Remove existing notification
+            const existing = document.querySelector('.notification');
+            if (existing) {
+                existing.remove();
+            }
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // Show notification
+            setTimeout(() => notification.classList.add('show'), 100);
+            
+            // Hide notification
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            logMessage('🌟 Advanced Deadlock Detection & Resolution System loaded', 'success');
+            logMessage('📋 Features: Resource Allocation Graph, Wait-For Graph, Multiple Resolution Strategies', 'info');
+            logMessage('🎯 Ready for simulation - Click Initialize to begin!', 'info');
+        });
+
+        // Auto-update displays every second when not running simulation
+        setInterval(() => {
+            if (!systemState.isRunning) {
+                updateAllDisplays();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
